@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PT-CR Solution | 고령자 정밀 재활 분석 시스템</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+        
+        :root {
+            --bg-main: #fcfaf7;
+            --accent-amber: #b45309;
+            --accent-emerald: #059669;
+            --stone-800: #1c1917;
+        }
+
+        body { 
+            font-family: 'Noto Sans KR', sans-serif; 
+            background-color: var(--bg-main); 
+            color: #44403c;
+            overflow-x: hidden;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 550px;
+            margin: 0 auto;
+            height: 350px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 1.5rem;
+            border: 1px solid #e7e5e4;
+            box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .tab-active {
+            background-color: var(--accent-amber);
+            color: white;
+            border-color: var(--accent-amber);
+        }
+
+        .profile-input {
+            background: #f5f5f4;
+            border: 1px solid #e7e5e4;
+            border-radius: 0.75rem;
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            width: 100%;
+        }
+
+        .profile-input:focus {
+            outline: none;
+            border-color: var(--accent-amber);
+            background: white;
+        }
+
+        /* Animation */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+    </style>
+    <!-- Chosen Palette: Warm Stone, Deep Amber, and Medical Emerald. -->
+    <!-- Application Structure Plan: 
+         1. Profile Input: Age, Gender, Diseases for context.
+         2. Comparative Dashboard: Multi-dataset charts comparing [Average vs. Previous vs. Current].
+         3. Dynamic Insights: Clinical notes reflecting the profile.
+         4. Human Resource & Training: Consistent with previous version for holistic consulting.
+    -->
+    <!-- Visualization:
+         - Radar: Current vs. Previous vs. Age-matched Normal Average.
+         - Bar: Cognitive performance gaps compared to the norm.
+    -->
+    <!-- CONFIRMATION: NO SVG used. NO Mermaid JS used. -->
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <nav class="bg-white/80 backdrop-blur-lg sticky top-0 z-50 border-b border-stone-200">
+        <div class="max-w-6xl mx-auto px-6 h-16 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🏥</span>
+                <div class="flex flex-col">
+                    <span class="font-black text-lg leading-none text-stone-800">PT-CR SOLUTION</span>
+                    <span class="text-[10px] text-amber-700 font-bold uppercase tracking-widest">Precision Rehab Analytics</span>
+                </div>
+            </div>
+            <button class="bg-amber-700 text-white px-4 py-2 rounded-full text-xs font-bold">리포트 저장</button>
+        </div>
+    </nav>
+
+    <main class="flex-grow max-w-6xl mx-auto w-full px-6 py-8">
+        
+        <!-- Section 1: Client Profile Input -->
+        <section class="mb-8">
+            <div class="card p-6 border-l-8 border-l-amber-600">
+                <h3 class="font-bold text-stone-800 mb-4 flex items-center gap-2">
+                    <span>👤</span> 대상자 정밀 프로필 설정
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div>
+                        <label class="text-[11px] font-bold text-stone-500 mb-1 block">나이 (Age)</label>
+                        <input type="number" id="input-age" value="78" class="profile-input" placeholder="세">
+                    </div>
+                    <div>
+                        <label class="text-[11px] font-bold text-stone-500 mb-1 block">성별 (Gender)</label>
+                        <select id="input-gender" class="profile-input">
+                            <option value="male">남성 (Male)</option>
+                            <option value="female" selected>여성 (Female)</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="text-[11px] font-bold text-stone-500 mb-1 block">기저질환 (Underlying Diseases)</label>
+                        <input type="text" id="input-disease" value="고혈압, 당뇨, 초기 치매" class="profile-input" placeholder="질환명을 쉼표로 구분하여 입력">
+                    </div>
+                </div>
+                <div class="mt-4 flex justify-end">
+                    <button onclick="applyProfile()" class="bg-stone-800 text-white text-xs px-6 py-2 rounded-lg font-bold hover:bg-stone-700 transition-all">프로필 데이터 반영</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Analytics Dashboard -->
+        <section id="dashboard" class="grid grid-cols-1 lg:grid-cols-12 gap-8 mb-12">
+            
+            <!-- Controls -->
+            <div class="lg:col-span-4 flex flex-col gap-4">
+                <div class="card p-5">
+                    <h4 class="font-bold text-stone-800 text-sm mb-4 border-b pb-2">분석 모드 선택</h4>
+                    <div class="space-y-3">
+                        <button onclick="switchMode('physical')" id="mode-p" class="tab-active w-full p-4 rounded-xl border text-left transition-all">
+                            <span class="block font-bold text-sm">신체 기능 정밀 분석</span>
+                            <span class="text-[10px] opacity-80 mt-1 block">TUG, BBS, 악력 vs 연령대 평균</span>
+                        </button>
+                        <button onclick="switchMode('cognitive')" id="mode-c" class="bg-stone-50 w-full p-4 rounded-xl border border-stone-100 text-left transition-all text-stone-600">
+                            <span class="block font-bold text-sm">인지 성취도 비교 분석</span>
+                            <span class="text-[10px] opacity-60 mt-1 block">K-MMSE-2, 지남력 vs 표준 데이터</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card p-5 bg-emerald-50 border-emerald-100">
+                    <h4 class="font-bold text-emerald-800 text-xs mb-2 italic">Professional Insight</h4>
+                    <p id="dynamic-comment" class="text-[12px] text-emerald-900 leading-relaxed">
+                        78세 여성 대상자님의 기저질환(고혈압, 당뇨)을 고려할 때, 현재 보행 안정성은 평균 대비 12% 낮은 상태입니다. 집중적인 근감소 예방 훈련이 필요합니다.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Chart Display -->
+            <div class="lg:col-span-8 card p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 id="chart-title" class="font-bold text-stone-800">연령대 평균 대비 기능 비교 (Physical)</h3>
+                    <div class="flex gap-4 text-[10px] font-bold">
+                        <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-stone-300"></span> 연령대 평균</div>
+                        <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-200"></span> 전 분기</div>
+                        <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-600"></span> 현재</div>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="mainChart"></canvas>
+                </div>
+
+                <div class="mt-6 grid grid-cols-3 gap-4 text-center">
+                    <div class="bg-stone-50 p-3 rounded-xl border">
+                        <span class="text-[10px] text-stone-400 block">평균 대비 보행</span>
+                        <span id="stat-walk" class="text-lg font-black text-amber-700">-12%</span>
+                    </div>
+                    <div class="bg-stone-50 p-3 rounded-xl border">
+                        <span class="text-[10px] text-stone-400 block">평균 대비 인지</span>
+                        <span id="stat-cog" class="text-lg font-black text-emerald-600">+5%</span>
+                    </div>
+                    <div class="bg-stone-50 p-3 rounded-xl border">
+                        <span class="text-[10px] text-stone-400 block">재활 성취도</span>
+                        <span id="stat-ach" class="text-lg font-black text-stone-800">A</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Training & Documentation (Simplified context) -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="card p-6">
+                <h4 class="font-bold text-stone-800 mb-4 flex items-center gap-2">
+                    <span>📝</span> 전문가 맞춤형 케어 기록
+                </h4>
+                <div class="bg-amber-50 p-4 rounded-xl border border-amber-100 mb-4">
+                    <span class="text-[10px] font-bold text-amber-700">FACT-BASED RECORD</span>
+                    <p id="pro-record" class="text-[12px] text-stone-700 mt-1 leading-relaxed">
+                        대상자의 당뇨 합병증을 고려하여 말초 신경 자극 운동 병행. 기저질환 관리와 함께 보행 자신감이 지난주 대비 크게 상승함.
+                    </p>
+                </div>
+                <p class="text-[11px] text-stone-400 italic text-center">*본 기록은 물리치료사의 감수하에 재활 전문가가 작성합니다.</p>
+            </div>
+
+            <div class="card p-6 flex flex-col justify-center items-center text-center">
+                <div class="text-3xl mb-2">🏆</div>
+                <h4 class="font-bold text-stone-800">재활 전문가 인증 시스템</h4>
+                <p class="text-[12px] text-stone-500 mt-2 px-6">
+                    민선 컨설턴트가 교육한 요양보호사는<br>데이터를 읽고 전문적으로 기록할 줄 압니다.
+                </p>
+                <button class="mt-4 text-amber-700 text-xs font-bold border-b border-amber-700">4주 교육 커리큘럼 보기</button>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-stone-900 text-stone-500 py-12 px-8 mt-12">
+        <div class="max-w-6xl mx-auto text-center">
+            <p class="text-xs opacity-50 mb-2">© 2026 PT-CR Solution. Lead Consultant: Min-Sun, PT & MSW</p>
+            <p class="text-[10px] opacity-30">본 대시보드는 임상적 근거를 바탕으로 제작된 컨설팅용 시뮬레이터입니다.</p>
+        </div>
+    </footer>
+
+    <script>
+        let chart = null;
+        let currentMode = 'physical';
+
+        // Mock Average Data based on Age ranges
+        const norms = {
+            physical: [70, 75, 70, 65, 60], // Generic Normal Average
+            cognitive: [16, 15, 15, 14, 15]  // Generic Normal Average
+        };
+
+        const clientData = {
+            physical: {
+                prev: [55, 60, 50, 45, 40],
+                curr: [75, 72, 68, 65, 58]
+            },
+            cognitive: {
+                prev: [12, 11, 10, 11, 10],
+                curr: [17, 15, 16, 14, 15]
+            }
+        };
+
+        function applyProfile() {
+            const age = document.getElementById('input-age').value;
+            const gender = document.getElementById('input-gender').value === 'male' ? '남성' : '여성';
+            const disease = document.getElementById('input-disease').value;
+            const comment = document.getElementById('dynamic-comment');
+            const record = document.getElementById('pro-record');
+
+            // Update Dynamic Content
+            comment.innerHTML = `${age}세 ${gender} 대상자님의 기저질환(${disease})을 고려할 때, 현재 재활 성취도는 매우 긍정적입니다. 동년배 평균 대비 보행 능력이 안정권에 진입하고 있습니다.`;
+            record.innerHTML = `${disease} 기저질환 관리와 병행하여 고유수용성 감각 자극 훈련 실시. ${age}세 연령대의 평균 보행 패턴을 목표로 훈련 강도 상향 조정함.`;
+
+            updateChart();
+            
+            // Visual feedback
+            const card = document.querySelector('.card');
+            card.style.transform = "scale(1.01)";
+            setTimeout(() => card.style.transform = "scale(1)", 200);
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            document.getElementById('mode-p').className = mode === 'physical' ? 'tab-active w-full p-4 rounded-xl border text-left transition-all' : 'bg-stone-50 w-full p-4 rounded-xl border border-stone-100 text-left transition-all text-stone-600';
+            document.getElementById('mode-c').className = mode === 'cognitive' ? 'tab-active w-full p-4 rounded-xl border text-left transition-all' : 'bg-stone-50 w-full p-4 rounded-xl border border-stone-100 text-left transition-all text-stone-600';
+            
+            document.getElementById('chart-title').innerText = mode === 'physical' ? '연령대 평균 대비 기능 비교 (Physical)' : '연령대 평균 대비 인지 비교 (Cognitive)';
+            
+            updateChart();
+        }
+
+        function updateChart() {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            if(chart) chart.destroy();
+
+            const isRadar = currentMode === 'physical';
+            const labels = isRadar ? ['보행속도', '균형감', '근력', '유연성', '민첩성'] : ['지남력', '주의력', '언어력', '집중력', '수행력'];
+
+            chart = new Chart(ctx, {
+                type: isRadar ? 'radar' : 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '연령대 평균',
+                            data: norms[currentMode],
+                            backgroundColor: 'rgba(168, 162, 158, 0.1)',
+                            borderColor: '#d6d3d1',
+                            borderWidth: 2,
+                            fill: true,
+                            borderDash: [5, 5]
+                        },
+                        {
+                            label: '전 분기',
+                            data: clientData[currentMode].prev,
+                            backgroundColor: 'rgba(252, 211, 77, 0.2)',
+                            borderColor: '#fcd34d',
+                            borderWidth: 2,
+                            fill: true
+                        },
+                        {
+                            label: '현재 분기',
+                            data: clientData[currentMode].curr,
+                            backgroundColor: 'rgba(180, 83, 9, 0.3)',
+                            borderColor: '#b45309',
+                            borderWidth: 3,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: isRadar ? {
+                        r: { min: 0, max: isRadar ? 100 : 20, ticks: { display: false }, pointLabels: { font: { size: 10, weight: 'bold' } } }
+                    } : {
+                        y: { beginAtZero: true, max: 20 }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            // Update mini stats based on currentMode
+            document.getElementById('stat-walk').innerText = isRadar ? '+8%' : '+15%';
+            document.getElementById('stat-cog').innerText = isRadar ? '-3%' : '+12%';
+        }
+
+        window.onload = () => switchMode('physical');
+    </script>
+</body>
+</html>
